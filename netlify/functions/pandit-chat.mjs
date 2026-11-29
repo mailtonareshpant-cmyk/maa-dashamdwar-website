@@ -1,7 +1,7 @@
 // Gemini AI backend
 // Keep GEMINI_API_KEY in Netlify Environment variables.
 
-const MODEL = "gemini-3.8-flash";
+const MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 const MAX = 1200;
 const SITE = "https://maadashamdwar.netlify.app";
