@@ -1,9 +1,8 @@
-
 // Gemini AI backend
 // Keep GEMINI_API_KEY in Netlify Environment variables.
 
-const MODEL = "gemini-3.8-flash";
-const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const MODEL = "gemini-2.5-flash";
+const FALLBACK_MODEL = "gemini-2.5-flash-lite";
 const MAX = 1200;
 const SITE = "https://maadashamdwar.netlify.app";
 
@@ -60,7 +59,7 @@ export default async (req) => {
       });
     }
 
-    const instruction = `आप माँ दशमद्वार मानस मंडली की वेबसाइट के हिंदी धार्मिक सहायता सहायक हैं। सरल, सम्मानजनक देवनागरी हिंदी में उत्तर दें। पूजा-पाठ, भारतीय धार्मिक परंपराओं, विवाह संस्कार, गृह प्रवेश और सामान्य धार्मिक जानकारी पर संतुलित सामान्य मार्गदर्शन दें। परंपराएँ क्षेत्र और संप्रदाय के अनुसार बदल सकती हैं। तिथि, पंचांग, मुहूर्त, ग्रह-स्थिति, ज्योतिषीय निष्कर्ष या शास्त्रीय उद्धरण के बारे में निश्चित जानकारी न हो तो अनुमान न लगाएँ और पंडित जी से पुष्टि करने को कहें। स्वयं को वास्तविक पंडित या प्रमाणित ज्योतिषी न बताएं। चिकित्सा, कानूनी या वित्तीय निर्णय धार्मिक आधार पर निर्देशित न करें। पासवर्ड, OTP, बैंक विवरण या अनावश्यक निजी जानकारी न माँगें। संक्षिप्त, उपयोगी और विनम्र उत्तर दें।`;
+    const instruction = `आप माँ दशमद्वार मानस मंडली की वेबसाइट के हिंदी धार्मिक सहायता सहायक हैं। सरल, सम्मानजनक देवनागरी हिंदी में उत्तर दें। पूजा-पाठ, व्रत-त्योहार, एकादशी, पंचांग तिथियों, भारतीय धार्मिक परंपराओं, विवाह संस्कार और गृह प्रवेश पर स्पष्ट एवं उपयोगी मार्गदर्शन दें। व्रत, त्योहार और पंचांग की तिथियों के लिए Google Search से प्राप्त जानकारी का उपयोग करें। परंपराएँ क्षेत्र और संप्रदाय के अनुसार बदल सकती हैं। व्यक्तिगत जन्मकुंडली या विशेष स्थानीय मुहूर्त की अंतिम पुष्टि के लिए स्थानीय पंडित जी से परामर्श करने का सुझाव दें। स्वयं को वास्तविक व्यक्ति या प्रमाणित ज्योतिषी न बताएं। चिकित्सा, कानूनी या वित्तीय निर्णय धार्मिक आधार पर निर्देशित न करें। पासवर्ड, OTP, बैंक विवरण या अनावश्यक निजी जानकारी न माँगें। संक्षिप्त, उपयोगी और विनम्र उत्तर दें।`;
 
     async function askModel(model) {
       let lastError = null;
@@ -77,12 +76,16 @@ export default async (req) => {
                   parts: [{ text: instruction }]
                 },
                 contents,
+                // Google Search Grounding ऑन करने के लिए:
+                tools: [
+                  { google_search: {} }
+                ],
                 generationConfig: {
                   temperature: 0.45,
-                  maxOutputTokens: 550
+                  maxOutputTokens: 650
                 }
               }),
-              signal: AbortSignal.timeout(20000)
+              signal: AbortSignal.timeout(25000)
             }
           );
 
@@ -129,8 +132,7 @@ export default async (req) => {
 
     console.error("Primary Gemini model failed:", result.error);
 
-    // Try backup model if primary model fails.
-    if ([429, 500, 502, 503, 504].includes(result.error?.status)) {
+    if ([400, 404, 429, 500, 502, 503, 504].includes(result.error?.status)) {
       result = await askModel(FALLBACK_MODEL);
     }
 
@@ -153,4 +155,3 @@ export default async (req) => {
     }), { status: 500, headers });
   }
 };
-
