@@ -1,8 +1,8 @@
 // Gemini AI backend
 // Keep GEMINI_API_KEY in Netlify Environment variables.
 
-const MODEL = "gemini-2.5-flash";
-const FALLBACK_MODEL = "gemini-2.5-flash-lite";
+const MODEL = "gemini-3.8-flash";
+const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 const MAX = 1200;
 const SITE = "https://maadashamdwar.netlify.app";
 
@@ -76,7 +76,6 @@ export default async (req) => {
                   parts: [{ text: instruction }]
                 },
                 contents,
-                // Google Search Grounding ऑन करने के लिए:
                 tools: [
                   { google_search: {} }
                 ],
