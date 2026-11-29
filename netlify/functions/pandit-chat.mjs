@@ -1,6 +1,6 @@
 // Gemini AI backend. Add GEMINI_API_KEY in Netlify Environment variables.
 // Keep the API key out of all public website files.
-const MODEL="gemini-2.5-flash";
+const MODEL="gemini-3.8-flash";
 const MAX=1200;
 const SITE="https://maadashamdwar.netlify.app";
 export default async (req)=>{
