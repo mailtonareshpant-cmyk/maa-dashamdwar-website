@@ -135,6 +135,22 @@
 
 /* Uttarakhand live news ticker */
 .news-marquee{display:flex;align-items:center;gap:12px;flex:0 0 100%;min-width:0;padding:7px 0 9px;border-top:1px solid #ffffff25;color:#fff;font-size:14px;overflow:hidden}.news-label{flex:0 0 auto;background:#fff;color:#70262c;border-radius:3px;padding:3px 9px;font-size:12px;font-weight:800}.news-track-window{min-width:0;overflow:hidden;flex:1}.news-track{display:inline-flex;align-items:center;gap:34px;white-space:nowrap;will-change:transform;animation:uttarakhandNewsScroll 240s linear infinite}.news-track:hover{animation-play-state:paused}.news-track a{color:#fff!important;text-decoration:none;padding:0!important;border:0!important;font-weight:600}.news-track a:hover{text-decoration:underline}.news-track .news-source{color:#f4d58e;font-size:11px;margin-left:6px}.news-track .news-separator{color:#e5c37b;margin-left:18px}@keyframes uttarakhandNewsScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}@media(max-width:800px){.news-marquee{padding:6px 0 8px;font-size:12px;order:3}.nav-inner{gap:0}.menu-toggle{order:1}.news-marquee{flex-basis:100%}.nav-links{order:2}}@media(prefers-reduced-motion:reduce){.news-track{animation:none;white-space:normal;flex-wrap:wrap}}
+
+/* Donor list: clear three-column table */
+.donor-table-wrap{width:100%;overflow-x:auto;margin-top:12px}
+.donor-table{width:100%;border-collapse:collapse;table-layout:auto;background:#fffdf8}
+.donor-table th,.donor-table td{padding:12px 10px;border:1px solid #eadfce;text-align:left;vertical-align:middle}
+.donor-table th{background:#f5ead6;color:#70262c;font-weight:700}
+.donor-table td{font-size:14px}
+.donor-table th:nth-child(2),.donor-table td:nth-child(2){white-space:nowrap}
+.donor-table th:last-child,.donor-table td:last-child{text-align:right;white-space:nowrap}
+.donor-amount-cell{font-weight:700;color:#70262c}
+.donor-status-tag{display:block;color:#946200;font-size:11px;margin-top:3px}
+.donor-admin-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.donor-admin-actions button,.donor-receipt-button{font:inherit;font-size:11px;padding:4px 7px;border:1px solid #d9c9b3;border-radius:5px;background:#fff8ec;color:#70262c;cursor:pointer}
+.donor-receipt-button{display:block;margin:5px 0 0 auto}
+@media(max-width:480px){.donor-table th,.donor-table td{padding:9px 7px;font-size:12px}.donor-admin-actions button{font-size:10px;padding:3px 5px}}
+
 </style>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-KS18Q2T9C5"></script>
@@ -197,7 +213,7 @@
         <div class="field"><label for="donorAmount">अंशदान राशि (₹) *</label><input id="donorAmount" type="number" min="1" max="1000000" step="1" required placeholder="जैसे 500"></div>
         <div class="field"><label for="donorDate">अंशदान की तारीख *</label><input id="donorDate" type="date" required></div>
         <p class="smallprint">भुगतान जमा करने पर आपका नाम और अंशदान राशि वेबसाइट की सार्वजनिक सूची में दिखाई देंगे। मोबाइल नंबर सार्वजनिक नहीं होगा। एंट्री पहले अपुष्ट (Pending) रहेगी।</p>
-        <button class="btn btn-submit" type="submit" id="donationSubmit">UPI से भुगतान करें और एंट्री जमा करें</button>
+        <button class="btn btn-submit" type="button" id="donationSubmit">एंट्री जमा करें</button>
         <div id="donationStatus" class="join-status" role="status" aria-live="polite"></div>
       </form>
     </div>
@@ -685,6 +701,55 @@ const donationStatus = document.getElementById('donationStatus');
 const DONATION_UPI_ID = '7827160848@ptyes';
 const DONATION_PAYEE = 'PREETI DIMRI';
 
+const donationSubmitButton = document.getElementById('donationSubmit');
+const donationFormElement = document.getElementById('donationForm');
+if (donationFormElement) {
+  donationFormElement.addEventListener('submit', event => event.preventDefault());
+}
+if (donationSubmitButton) {
+  donationSubmitButton.addEventListener('click', async () => {
+    const name = document.getElementById('donorName').value.trim();
+    const phone = document.getElementById('donorPhone').value.trim();
+    const amount = Number(document.getElementById('donorAmount').value);
+    const donationDate = donorDateInput ? donorDateInput.value : '';
+    const dateParts = donationDate.split('-').map(Number);
+    const parsedDate = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
+    const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(donationDate) &&
+      dateParts.length === 3 && parsedDate.getFullYear() === dateParts[0] &&
+      parsedDate.getMonth() === dateParts[1] - 1 && parsedDate.getDate() === dateParts[2];
+    if (!name || !phone || !/^[0-9+() -]{10,15}$/.test(phone) ||
+        !Number.isInteger(amount) || amount < 1 || amount > 1000000 || !validDate) {
+      donationStatus.textContent = 'कृपया नाम, सही मोबाइल नंबर, ₹1 से ₹10,00,000 तक राशि और सही तारीख भरें।';
+      return;
+    }
+    donationSubmitButton.disabled = true;
+    donationStatus.textContent = 'अंशदान एंट्री जमा की जा रही है…';
+    try {
+      const privateEntry = await addDoc(collection(db, 'donations'), {
+        name, phone, amount, donationDate, status: 'pending', paymentMode: 'UPI',
+        createdAt: serverTimestamp()
+      });
+      await setDoc(doc(db, 'publicDonations', privateEntry.id), {
+        name, amount, donationDate, status: 'pending', createdAt: serverTimestamp()
+      });
+      const upi = `upi://pay?pa=${encodeURIComponent(DONATION_UPI_ID)}&pn=${encodeURIComponent(DONATION_PAYEE)}&am=${encodeURIComponent(amount.toFixed(2))}&cu=INR&tn=${encodeURIComponent('Maa Dashamdwar Mandali Donation')}`;
+      const upiLink = document.getElementById('donationUpiLink');
+      if (upiLink) {
+        upiLink.href = upi;
+        upiLink.textContent = 'अब UPI ऐप खोलें और भुगतान करें';
+      }
+      donationStatus.textContent = 'आपकी एंट्री Pending के रूप में जमा हो गई है। अब दाईं ओर “UPI ऐप खोलें” पर टैप करके भुगतान पूरा करें।';
+      await loadPublicDonationEntries();
+    } catch (err) {
+      console.error('Donation submission error:', err);
+      donationStatus.textContent = 'एंट्री जमा नहीं हुई (' + (err.code || err.message || 'अज्ञात त्रुटि') + ')। कृपया पुनः प्रयास करें।';
+    } finally {
+      donationSubmitButton.disabled = false;
+    }
+  });
+}
+
+
 function moneyINR(value) {
   return '₹' + Number(value || 0).toLocaleString('en-IN');
 }
@@ -707,37 +772,36 @@ async function loadPublicDonationEntries() {
   try {
     const snap = await getDocs(query(collection(db, 'publicDonations'), orderBy('createdAt', 'desc')));
     donorPublicList.replaceChildren();
+    const wrap = document.createElement('div');
+    wrap.className = 'donor-table-wrap';
+    const table = document.createElement('table');
+    table.className = 'donor-table';
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    ['नाम', 'तारीख', 'अंशदान'].forEach(label => {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = label;
+      headRow.append(th);
+    });
+    thead.append(headRow);
+    const tbody = document.createElement('tbody');
     let visible = 0;
     snap.forEach(item => {
       const d = item.data();
       if (d.status === 'rejected') return;
       visible++;
-      const row = document.createElement('div');
-      row.className = 'member-entry';
-      const left = document.createElement('span');
-      left.className = 'member-name';
-      left.textContent = d.name || 'दानदाता';
-      const right = document.createElement('span');
-      right.style.cssText = 'font-weight:700;color:#70262c;margin-left:auto';
-      right.textContent = moneyINR(d.amount);
-      row.append(left, right);
-      const donationDateLabel = document.createElement('small');
-      donationDateLabel.textContent = 'अंशदान की तारीख: ' + formatDonationDate(d.donationDate);
-      donationDateLabel.style.cssText = 'display:block;width:100%;font-size:11px;color:#746965';
-      row.append(donationDateLabel);
+      const row = document.createElement('tr');
+      const nameCell = document.createElement('td');
+      nameCell.className = 'donor-name-cell';
+      const name = document.createElement('strong');
+      name.textContent = d.name || 'दानदाता';
+      nameCell.append(name);
       if (d.status === 'pending') {
         const tag = document.createElement('small');
+        tag.className = 'donor-status-tag';
         tag.textContent = 'पुष्टि बाकी';
-        tag.style.cssText = 'display:block;width:100%;font-size:11px;color:#946200';
-        row.append(tag);
-      } else if (d.status === 'confirmed' && d.receiptNo) {
-        const receiptButton = document.createElement('button');
-        receiptButton.type = 'button';
-        receiptButton.className = 'btn';
-        receiptButton.textContent = 'रसीद देखें / प्रिंट करें';
-        receiptButton.style.cssText = 'margin-top:8px;font-size:12px';
-        receiptButton.addEventListener('click', () => printDonationReceipt(d));
-        row.append(receiptButton);
+        nameCell.append(tag);
       }
       if (currentAdmin) {
         const actions = document.createElement('div');
@@ -753,16 +817,34 @@ async function loadPublicDonationEntries() {
         deleteButton.textContent = '🗑️ हटाएँ';
         deleteButton.addEventListener('click', () => deletePublicDonation(item.id, d));
         actions.append(editButton, deleteButton);
-        row.append(actions);
+        nameCell.append(actions);
       }
-      donorPublicList.append(row);
+      const dateCell = document.createElement('td');
+      dateCell.textContent = formatDonationDate(d.donationDate);
+      const amountCell = document.createElement('td');
+      amountCell.className = 'donor-amount-cell';
+      amountCell.textContent = moneyINR(d.amount);
+      if (d.status === 'confirmed' && d.receiptNo) {
+        const receiptButton = document.createElement('button');
+        receiptButton.type = 'button';
+        receiptButton.className = 'donor-receipt-button';
+        receiptButton.textContent = 'रसीद देखें';
+        receiptButton.addEventListener('click', () => printDonationReceipt(d));
+        amountCell.append(receiptButton);
+      }
+      row.append(nameCell, dateCell, amountCell);
+      tbody.append(row);
     });
     if (!visible) {
       const p = document.createElement('p');
       p.className = 'member-list-note';
       p.textContent = 'अभी कोई अंशदान एंट्री उपलब्ध नहीं है।';
       donorPublicList.append(p);
+      return;
     }
+    table.append(thead, tbody);
+    wrap.append(table);
+    donorPublicList.append(wrap);
   } catch (err) {
     console.error('Public donation list load error:', err);
     donorPublicList.textContent = 'दानदाता सूची अभी लोड नहीं हो सकी। Firebase Rules जाँचें।';
@@ -885,40 +967,6 @@ async function moderateDonation(id, donation, status) {
     console.error('Donation moderation error:', err);
     showStatus('स्थिति अपडेट नहीं हुई। Firestore Rules में Admin अनुमति जाँचें।', true);
   }
-}
-if (donationForm) {
-  donationForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    const name = document.getElementById('donorName').value.trim();
-    const phone = document.getElementById('donorPhone').value.trim();
-    const amount = Number(document.getElementById('donorAmount').value);
-    const donationDate = donorDateInput ? donorDateInput.value : '';
-    const button = document.getElementById('donationSubmit');
-    if (!name || !phone || !/^[0-9+() -]{10,15}$/.test(phone) || !Number.isFinite(amount) || amount < 1 || amount > 1000000 || !Number.isInteger(amount) || !/^\d{4}-\d{2}-\d{2}$/.test(donationDate)) {
-      donationStatus.textContent = 'कृपया नाम, सही मोबाइल नंबर, राशि और अंशदान की सही तारीख भरें।';
-      return;
-    }
-    button.disabled = true;
-    donationStatus.textContent = 'अंशदान एंट्री जमा की जा रही है…';
-    try {
-      const privateEntry = await addDoc(collection(db, 'donations'), {
-        name, phone, amount, donationDate, status: 'pending', paymentMode: 'UPI',
-        createdAt: serverTimestamp()
-      });
-      await setDoc(doc(db, 'publicDonations', privateEntry.id), {
-        name, amount, donationDate, status: 'pending', createdAt: serverTimestamp()
-      });
-      const upi = `upi://pay?pa=${encodeURIComponent(DONATION_UPI_ID)}&pn=${encodeURIComponent(DONATION_PAYEE)}&am=${encodeURIComponent(amount.toFixed(2))}&cu=INR&tn=${encodeURIComponent('Maa Dashamdwar Mandali Donation')}`;
-      donationStatus.textContent = 'आपकी एंट्री वेबसाइट पर Pending के रूप में जुड़ गई है। अब UPI ऐप में भुगतान करें। भुगतान पूरा करना और प्राप्तकर्ता का नाम जाँचना न भूलें।';
-      await loadPublicDonationEntries();
-      window.location.href = upi;
-    } catch (err) {
-      console.error('Donation submission error:', err);
-      donationStatus.textContent = 'एंट्री पूरी तरह जमा नहीं हुई। Firebase Rules जाँचें; यदि Pending सूची में नाम दिखे तो Admin को सूचित करें।';
-    } finally {
-      button.disabled = false;
-    }
-  });
 }
 onAuthStateChanged(auth, user => {
   currentAdmin = !!user && user.uid === ADMIN_UID;
