@@ -2,7 +2,7 @@
 "use strict";
 if (window.__panditAssistantLoaded) return;
 window.__panditAssistantLoaded = true;
-const PANDIT_PHONE = "917827160848"; // +91 सहित; नंबर बदलने पर केवल यही पंक्ति बदलें
+const PANDIT_PHONE = "917500082218"; // पंडित जी का WhatsApp और कॉल नंबर
 const ENDPOINT = "/.netlify/functions/pandit-chat";
 const css = `
 #pa-root{position:fixed;right:16px;bottom:16px;z-index:9998;font-family:'Hind',Arial,sans-serif;color:#30251d}
