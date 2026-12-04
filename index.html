@@ -92,6 +92,13 @@
 .member-directory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 22px}
 .member-entry{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:9px;background:#fff;border:1px solid var(--line);font-weight:600;min-width:0}
 .member-name{overflow-wrap:anywhere}
+
+/* Public donor list: keep each donor name on one line. */
+#donorPublicList{grid-template-columns:minmax(0,1fr)}
+#donorPublicList .member-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0}
+#donorPublicList .member-name{white-space:nowrap;overflow-x:auto;overflow-wrap:normal;min-width:0}
+#donorPublicList .member-entry>span:not(.member-name){white-space:nowrap}
+#donorPublicList .member-entry>small,#donorPublicList .member-entry>button{grid-column:1/-1}
 .admin-member-actions{display:none;flex:0 0 auto}
 .admin-member-delete{border:1px solid #e7b5b5;background:#fff0f0;color:#9b1c1c;border-radius:7px;padding:6px 9px;font:inherit;font-size:12px}
 .member-list-note{grid-column:1/-1;color:var(--muted);font-size:13px;margin:0}
@@ -190,7 +197,7 @@
   </div>
 </section>
 
-<footer class="footer"><div class="footer-inner"><div class="footer-grid"><div><h3>माँ दशमद्वार मानस मंडली</h3><p>हिंडोली, कोट कंडारा, जनपद चमोली, उत्तराखंड</p><p>श्रद्धा • सेवा • सहयोग • पारदर्शिता</p><p class="smallprint">यह वेबसाइट मंडली और स्थानीय समुदाय की धार्मिक-सांस्कृतिक जानकारी साझा करने हेतु प्रारंभिक नमूना है।</p></div><div><h3>मुख्य लिंक</h3><ul><li><a href="#mandir">मंदिर परिचय</a></li><li><a href="#parampara">धार्मिक आयोजन</a></li><li><a href="#mandali">हमारी मंडली</a></li><li><a href="#join">मंडली से जुड़ें</a></li><li><a href="#jan-post">जन पोस्ट</a></li><li><a href="#donation">अंशदान करें</a></li></ul></div><div><h3>जानकारी सुधारें</h3><p>मंदिर के इतिहास, स्थानीय परंपरा या आयोजन की जानकारी में सुधार के लिए मंडली के अधिकृत प्रतिनिधि से पुष्टि कर विवरण जोड़ा जा सकता है।</p><a href="#sources">स्रोत एवं संदर्भ देखें ↗</a></div></div><div class="copyright"><span>© माँ दशमद्वार मानस मंडली • प्रारंभिक वेबसाइट नमूना</span><span>॥ जय माँ दशमद्वार ॥</span></div></div></footer>
+<footer class="footer"><div class="footer-inner"><div class="footer-grid"><div><h3>माँ दशमद्वार मानस मंडली</h3><p>हिंडोली, कोट कंडारा, जनपद चमोली, उत्तराखंड</p><p>श्रद्धा • सेवा • सहयोग • पारदर्शिता</p><p class="smallprint">मंडली की धार्मिक-सांस्कृतिक गतिविधियों एवं सामुदायिक जानकारी का आधिकारिक मंच।</p></div><div><h3>मुख्य लिंक</h3><ul><li><a href="#mandir">मंदिर परिचय</a></li><li><a href="#parampara">धार्मिक आयोजन</a></li><li><a href="#mandali">हमारी मंडली</a></li><li><a href="#join">मंडली से जुड़ें</a></li><li><a href="#jan-post">जन पोस्ट</a></li><li><a href="#donation">अंशदान करें</a></li></ul></div><div><h3>जानकारी सुधारें</h3><p>मंदिर के इतिहास, स्थानीय परंपरा या आयोजन की जानकारी में सुधार के लिए मंडली के अधिकृत प्रतिनिधि से पुष्टि कर विवरण जोड़ा जा सकता है।</p><a href="#sources">स्रोत एवं संदर्भ देखें ↗</a></div></div><div class="copyright"><span>© माँ दशमद्वार मानस मंडली</span><span>॥ जय माँ दशमद्वार ॥</span></div></div></footer>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 import {
