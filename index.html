@@ -213,7 +213,7 @@
         <div class="field"><label for="donorAmount">अंशदान राशि (₹) *</label><input id="donorAmount" type="number" min="1" max="1000000" step="1" required placeholder="जैसे 500"></div>
         <div class="field"><label for="donorDate">अंशदान की तारीख *</label><input id="donorDate" type="date" required></div>
         <p class="smallprint">भुगतान जमा करने पर आपका नाम और अंशदान राशि वेबसाइट की सार्वजनिक सूची में दिखाई देंगे। मोबाइल नंबर सार्वजनिक नहीं होगा। एंट्री पहले अपुष्ट (Pending) रहेगी।</p>
-        <button class="btn btn-submit" type="button" id="donationSubmit">एंट्री जमा करें</button>
+        <button class="btn btn-submit" type="submit" id="donationSubmit">एंट्री जमा करें</button>
         <div id="donationStatus" class="join-status" role="status" aria-live="polite"></div>
       </form>
     </div>
@@ -701,17 +701,15 @@ const donationStatus = document.getElementById('donationStatus');
 const DONATION_UPI_ID = '7827160848@ptyes';
 const DONATION_PAYEE = 'PREETI DIMRI';
 
-const donationSubmitButton = document.getElementById('donationSubmit');
 const donationFormElement = document.getElementById('donationForm');
 if (donationFormElement) {
-  donationFormElement.addEventListener('submit', event => event.preventDefault());
-}
-if (donationSubmitButton) {
-  donationSubmitButton.addEventListener('click', async () => {
+  donationFormElement.addEventListener('submit', async event => {
+    event.preventDefault();
     const name = document.getElementById('donorName').value.trim();
     const phone = document.getElementById('donorPhone').value.trim();
     const amount = Number(document.getElementById('donorAmount').value);
     const donationDate = donorDateInput ? donorDateInput.value : '';
+    const button = document.getElementById('donationSubmit');
     const dateParts = donationDate.split('-').map(Number);
     const parsedDate = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
     const validDate = /^\d{4}-\d{2}-\d{2}$/.test(donationDate) &&
@@ -722,7 +720,7 @@ if (donationSubmitButton) {
       donationStatus.textContent = 'कृपया नाम, सही मोबाइल नंबर, ₹1 से ₹10,00,000 तक राशि और सही तारीख भरें।';
       return;
     }
-    donationSubmitButton.disabled = true;
+    button.disabled = true;
     donationStatus.textContent = 'अंशदान एंट्री जमा की जा रही है…';
     try {
       const privateEntry = await addDoc(collection(db, 'donations'), {
@@ -738,13 +736,13 @@ if (donationSubmitButton) {
         upiLink.href = upi;
         upiLink.textContent = 'अब UPI ऐप खोलें और भुगतान करें';
       }
-      donationStatus.textContent = 'आपकी एंट्री Pending के रूप में जमा हो गई है। अब दाईं ओर “UPI ऐप खोलें” पर टैप करके भुगतान पूरा करें।';
+      donationStatus.textContent = 'आपकी एंट्री Pending के रूप में जमा हो गई है। अब “UPI ऐप खोलें और भुगतान करें” पर टैप करके भुगतान पूरा करें।';
       await loadPublicDonationEntries();
     } catch (err) {
       console.error('Donation submission error:', err);
       donationStatus.textContent = 'एंट्री जमा नहीं हुई (' + (err.code || err.message || 'अज्ञात त्रुटि') + ')। कृपया पुनः प्रयास करें।';
     } finally {
-      donationSubmitButton.disabled = false;
+      button.disabled = false;
     }
   });
 }
