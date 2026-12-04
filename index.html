@@ -195,6 +195,7 @@
         <div class="field"><label for="donorName">दानदाता का पूरा नाम *</label><input id="donorName" maxlength="80" required placeholder="अपना नाम लिखें"></div>
         <div class="field"><label for="donorPhone">मोबाइल नंबर *</label><input id="donorPhone" type="tel" maxlength="15" required pattern="[0-9+() -]{10,15}" placeholder="मोबाइल नंबर"></div>
         <div class="field"><label for="donorAmount">अंशदान राशि (₹) *</label><input id="donorAmount" type="number" min="1" max="1000000" step="1" required placeholder="जैसे 500"></div>
+        <div class="field"><label for="donorDate">अंशदान की तारीख *</label><input id="donorDate" type="date" required></div>
         <p class="smallprint">भुगतान जमा करने पर आपका नाम और अंशदान राशि वेबसाइट की सार्वजनिक सूची में दिखाई देंगे। मोबाइल नंबर सार्वजनिक नहीं होगा। एंट्री पहले अपुष्ट (Pending) रहेगी।</p>
         <button class="btn btn-submit" type="submit" id="donationSubmit">UPI से भुगतान करें और एंट्री जमा करें</button>
         <div id="donationStatus" class="join-status" role="status" aria-live="polite"></div>
@@ -666,6 +667,17 @@ loadMembers();
 // Donation workflow. Public collection contains name/amount only;
 // private donations collection contains phone and is admin-readable only.
 const donationForm = document.getElementById('donationForm');
+const donorDateInput = document.getElementById('donorDate');
+function localDonationDate() {
+  const now = new Date();
+  return [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
+}
+function formatDonationDate(value) {
+  if (!value || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return 'तिथि उपलब्ध नहीं';
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month-1, day).toLocaleDateString('hi-IN');
+}
+if (donorDateInput) donorDateInput.value = localDonationDate();
 const donorPublicList = document.getElementById('donorPublicList');
 const donationAdminPanel = document.getElementById('donationAdminPanel');
 const donationAdminList = document.getElementById('donationAdminList');
@@ -682,7 +694,7 @@ function printDonationReceipt(d) {
   const dateText = d.confirmedAt && d.confirmedAt.toDate
     ? d.confirmedAt.toDate().toLocaleDateString('hi-IN')
     : 'तिथि उपलब्ध नहीं';
-  receiptWindow.document.write(`<!doctype html><html lang="hi"><meta charset="utf-8"><title>अंशदान रसीद</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#302522}.receipt{max-width:620px;margin:auto;border:2px solid #8b5a36;border-radius:16px;padding:28px}h1{text-align:center;color:#70262c}p{font-size:17px;line-height:1.8}.muted{text-align:center;color:#665}</style><div class="receipt"><h1>माँ दशमद्वार मानस मंडली</h1><h2 style="text-align:center">अंशदान रसीद</h2><p>रसीद संख्या: <b>${safeText(d.receiptNo)}</b></p><p>दानदाता: <b>${safeText(d.name)}</b></p><p>अंशदान राशि: <b>${moneyINR(d.amount)}</b></p><p>भुगतान पुष्टि तिथि: <b>${safeText(dateText)}</b></p><p class="muted">मंडली के धार्मिक, सामाजिक एवं पर्यावरण संरक्षण कार्यों में सहयोग हेतु धन्यवाद।</p><p class="muted">यह रसीद Admin द्वारा भुगतान की पुष्टि के बाद जारी की गई है।</p></div><script>window.onload=()=>window.print()<\/script></html>`);
+  receiptWindow.document.write(`<!doctype html><html lang="hi"><meta charset="utf-8"><title>अंशदान रसीद</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#302522}.receipt{max-width:620px;margin:auto;border:2px solid #8b5a36;border-radius:16px;padding:28px}h1{text-align:center;color:#70262c}p{font-size:17px;line-height:1.8}.muted{text-align:center;color:#665}</style><div class="receipt"><h1>माँ दशमद्वार मानस मंडली</h1><h2 style="text-align:center">अंशदान रसीद</h2><p>रसीद संख्या: <b>${safeText(d.receiptNo)}</b></p><p>दानदाता: <b>${safeText(d.name)}</b></p><p>अंशदान राशि: <b>${moneyINR(d.amount)}</b></p><p>अंशदान की तारीख: <b>${safeText(formatDonationDate(d.donationDate))}</b></p><p>भुगतान पुष्टि तिथि: <b>${safeText(dateText)}</b></p><p class="muted">मंडली के धार्मिक, सामाजिक एवं पर्यावरण संरक्षण कार्यों में सहयोग हेतु धन्यवाद।</p><p class="muted">यह रसीद Admin द्वारा भुगतान की पुष्टि के बाद जारी की गई है।</p></div><script>window.onload=()=>window.print()<\/script></html>`);
   receiptWindow.document.close();
 }
 function safeText(value) {
@@ -709,6 +721,10 @@ async function loadPublicDonationEntries() {
       right.style.cssText = 'font-weight:700;color:#70262c;margin-left:auto';
       right.textContent = moneyINR(d.amount);
       row.append(left, right);
+      const donationDateLabel = document.createElement('small');
+      donationDateLabel.textContent = 'अंशदान की तारीख: ' + formatDonationDate(d.donationDate);
+      donationDateLabel.style.cssText = 'display:block;width:100%;font-size:11px;color:#746965';
+      row.append(donationDateLabel);
       if (d.status === 'pending') {
         const tag = document.createElement('small');
         tag.textContent = 'पुष्टि बाकी';
@@ -766,9 +782,15 @@ async function editPublicDonation(id, donation) {
   if (amountText === null) return;
   const amount = Number(amountText);
   if (!Number.isInteger(amount) || amount < 1 || amount > 1000000) { showStatus('कृपया ₹1 से ₹10,00,000 तक पूर्ण रुपये में सही राशि लिखें।', true); return; }
-  if (!confirm('क्या आप इस दानदाता का नाम और राशि बदलना चाहते हैं?')) return;
+  const dateText = prompt('अंशदान की तारीख (YYYY-MM-DD):', donation.donationDate || localDonationDate());
+  if (dateText === null) return;
+  const dateParts = dateText.trim().split('-').map(Number);
+  const parsedDate = new Date(dateParts[0], dateParts[1]-1, dateParts[2]);
+  const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(dateText.trim()) && dateParts.length === 3 && parsedDate.getFullYear() === dateParts[0] && parsedDate.getMonth() === dateParts[1]-1 && parsedDate.getDate() === dateParts[2];
+  if (!validDate) { showStatus('कृपया तारीख YYYY-MM-DD प्रारूप में सही भरें।', true); return; }
+  if (!confirm('क्या आप इस दानदाता का नाम, राशि और अंशदान की तारीख बदलना चाहते हैं?')) return;
   try {
-    const changes = { name: cleanName, amount };
+    const changes = { name: cleanName, amount, donationDate: dateText.trim() };
     await Promise.all([
       updateDoc(doc(db, 'publicDonations', id), changes),
       updateDoc(doc(db, 'donations', id), changes)
@@ -813,7 +835,7 @@ async function loadAdminDonationEntries() {
       card.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #eadfce';
       const info = document.createElement('div');
       info.style.flex = '1';
-      info.innerHTML = `<b>${safeText(d.name)}</b><br>${moneyINR(d.amount)} · ${safeText(d.phone)}<br><small>Pending — बैंक/UPI में भुगतान जाँचें</small>`;
+      info.innerHTML = `<b>${safeText(d.name)}</b><br>${moneyINR(d.amount)} · ${safeText(d.phone)}<br><small>अंशदान तिथि: ${safeText(formatDonationDate(d.donationDate))}</small><br><small>Pending — बैंक/UPI में भुगतान जाँचें</small>`;
       const confirmButton = document.createElement('button');
       confirmButton.className = 'btn btn-submit';
       confirmButton.type = 'button';
@@ -870,20 +892,21 @@ if (donationForm) {
     const name = document.getElementById('donorName').value.trim();
     const phone = document.getElementById('donorPhone').value.trim();
     const amount = Number(document.getElementById('donorAmount').value);
+    const donationDate = donorDateInput ? donorDateInput.value : '';
     const button = document.getElementById('donationSubmit');
-    if (!name || !phone || !/^[0-9+() -]{10,15}$/.test(phone) || !Number.isFinite(amount) || amount < 1 || amount > 1000000 || !Number.isInteger(amount)) {
-      donationStatus.textContent = 'कृपया नाम, सही मोबाइल नंबर और ₹1 से ₹10,00,000 तक पूर्ण रुपये में राशि भरें।';
+    if (!name || !phone || !/^[0-9+() -]{10,15}$/.test(phone) || !Number.isFinite(amount) || amount < 1 || amount > 1000000 || !Number.isInteger(amount) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(donationDate)) {
+      donationStatus.textContent = 'कृपया नाम, सही मोबाइल नंबर, राशि और अंशदान की सही तारीख भरें।';
       return;
     }
     button.disabled = true;
     donationStatus.textContent = 'अंशदान एंट्री जमा की जा रही है…';
     try {
       const privateEntry = await addDoc(collection(db, 'donations'), {
-        name, phone, amount, status: 'pending', paymentMode: 'UPI',
+        name, phone, amount, donationDate, status: 'pending', paymentMode: 'UPI',
         createdAt: serverTimestamp()
       });
       await setDoc(doc(db, 'publicDonations', privateEntry.id), {
-        name, amount, status: 'pending', createdAt: serverTimestamp()
+        name, amount, donationDate, status: 'pending', createdAt: serverTimestamp()
       });
       const upi = `upi://pay?pa=${encodeURIComponent(DONATION_UPI_ID)}&pn=${encodeURIComponent(DONATION_PAYEE)}&am=${encodeURIComponent(amount.toFixed(2))}&cu=INR&tn=${encodeURIComponent('Maa Dashamdwar Mandali Donation')}`;
       donationStatus.textContent = 'आपकी एंट्री वेबसाइट पर Pending के रूप में जुड़ गई है। अब UPI ऐप में भुगतान करें। भुगतान पूरा करना और प्राप्तकर्ता का नाम जाँचना न भूलें।';
