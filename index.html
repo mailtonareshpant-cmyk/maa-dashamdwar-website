@@ -198,4 +198,658 @@
     </div>
     <div class="post-panel" style="background:#fffdf8">
       <h3>सीधे UPI भुगतान</h3>
-      <p class="sub">अंशदान फॉर्म जमा करने के बाद UPI ऐप में भुगतान पूरा करें।
+      <p class="sub">अंशदान फॉर्म जमा करने के बाद UPI ऐप में भुगतान पूरा करें।</p>
+      <p class="smallprint">प्राप्तकर्ता के UPI ऐप में खाताधारक का नाम दिखाई दे सकता है। भुगतान करने से पहले नाम और राशि स्वयं जाँच लें।</p>
+      <a id="donationUpiLink" class="btn btn-submit" href="upi://pay?pa=7827160848%40ptyes&amp;pn=PREETI%20DIMRI&amp;cu=INR" style="display:block;text-align:center;text-decoration:none">UPI ऐप खोलें</a>
+    </div>
+  </div>
+  <div class="post-panel" style="margin-top:24px">
+    <h3>हमारे दानदाता</h3>
+    <p class="smallprint">यहाँ जमा की गई एंट्री तुरंत दिखाई दे सकती है। जिनकी पुष्टि बाकी है, उन्हें Pending के रूप में स्पष्ट दिखाया जाएगा।</p>
+    <div id="donorPublicList" class="member-directory" aria-live="polite"><p class="member-list-note">दानदाता सूची लोड हो रही है…</p></div>
+    <div id="donationAdminPanel" style="display:none;margin-top:20px">
+      <h3>एडमिन: अंशदान सत्यापन</h3>
+      <div id="donationAdminList"></div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer"><div class="footer-inner"><div class="footer-grid"><div><h3>माँ दशमद्वार मानस मंडली</h3><p>हिंडोली, कोट कंडारा, जनपद चमोली, उत्तराखंड</p><p>श्रद्धा • सेवा • सहयोग • पारदर्शिता</p><p class="smallprint">मंडली की धार्मिक-सांस्कृतिक गतिविधियों एवं सामुदायिक जानकारी का आधिकारिक मंच।</p></div><div><h3>मुख्य लिंक</h3><ul><li><a href="#mandir">मंदिर परिचय</a></li><li><a href="#parampara">धार्मिक आयोजन</a></li><li><a href="#mandali">हमारी मंडली</a></li><li><a href="#join">मंडली से जुड़ें</a></li><li><a href="#jan-post">जन पोस्ट</a></li><li><a href="#donation">अंशदान करें</a></li></ul></div><div><h3>जानकारी सुधारें</h3><p>मंदिर के इतिहास, स्थानीय परंपरा या आयोजन की जानकारी में सुधार के लिए मंडली के अधिकृत प्रतिनिधि से पुष्टि कर विवरण जोड़ा जा सकता है।</p><a href="#sources">स्रोत एवं संदर्भ देखें ↗</a></div></div><div class="copyright"><span>© माँ दशमद्वार मानस मंडली</span><span>॥ जय माँ दशमद्वार ॥</span></div></div></footer>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+import {
+  getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp, deleteDoc, doc, updateDoc, setDoc, writeBatch
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAunDJZB7E9BkkV1YHmqsc9T5NZQ_271Ok",
+  authDomain: "maa-dashamdwar-mandali.firebaseapp.com",
+  projectId: "maa-dashamdwar-mandali",
+  storageBucket: "maa-dashamdwar-mandali.firebasestorage.app",
+  messagingSenderId: "926465158939",
+  appId: "1:926465158939:web:468bf1b8f1b72fc13dadbe"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+// केवल इस UID वाले Firebase उपयोगकर्ता को एडमिन माना जाएगा।
+const ADMIN_UID = 'FqYviAeLsLZSa0aKlpwWBe0wl7n2';
+let currentAdmin = false;
+let pendingDeleteId = null;
+let pendingDeleteTitle = '';
+let pendingDeleteMemberId = null;
+let pendingDeleteMemberName = '';
+
+const menuToggle = document.getElementById('menuToggle');
+const navLinks = document.getElementById('navLinks');
+if (menuToggle && navLinks) {
+  menuToggle.addEventListener('click', () => {
+    const open = navLinks.classList.toggle('open');
+    menuToggle.setAttribute('aria-expanded', String(open));
+  });
+  navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
+    navLinks.classList.remove('open');
+    menuToggle.setAttribute('aria-expanded', 'false');
+  }));
+}
+
+const form = document.getElementById('postForm');
+const posts = document.getElementById('posts');
+
+function showStatus(message, isError = false) {
+  let status = document.getElementById('firebaseStatus');
+  if (!status) {
+    status = document.createElement('p');
+    status.id = 'firebaseStatus';
+    status.setAttribute('role', 'status');
+    status.style.cssText = 'padding:10px 12px;margin:10px 0;border-radius:8px;background:#fff8ec;color:#302927;font-size:14px;';
+    if (form) form.insertAdjacentElement('afterend', status);
+  }
+  status.textContent = message;
+  status.style.border = isError ? '1px solid #b42318' : '1px solid #3f6653';
+}
+
+function addPostCard(data, isPending = false, postId = null) {
+  const card = document.createElement('article');
+  card.className = 'post';
+  const h = document.createElement('h4');
+  h.textContent = data.title || 'बिना शीर्षक';
+  const meta = document.createElement('div');
+  meta.className = 'post-meta';
+  meta.textContent = (data.author || 'मंडली सदस्य') + ' • ' + (data.type || 'सामान्य सूचना') + ' • ' +
+    (data.createdAt?.toDate ? data.createdAt.toDate().toLocaleDateString('hi-IN') : 'हाल ही में');
+  const p = document.createElement('p');
+  p.textContent = data.content || '';
+  card.append(h, meta);
+  if (data.imageData && typeof data.imageData === 'string' && data.imageData.startsWith('data:image/')) {
+    const image = document.createElement('img');
+    image.src = data.imageData;
+    image.alt = data.title ? ('पोस्ट की फोटो: ' + data.title) : 'पोस्ट की फोटो';
+    image.loading = 'lazy';
+    image.style.cssText = 'display:block;width:100%;max-height:420px;object-fit:contain;border-radius:10px;margin:12px 0;background:#f7f1e8;';
+    card.append(image);
+  }
+  card.append(p);
+  if (postId) {
+    const adminActions = document.createElement('div');
+    adminActions.className = 'admin-post-actions';
+    adminActions.style.cssText = 'margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;';
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.className = 'btn admin-delete-button';
+    deleteButton.textContent = '🗑️ पोस्ट हटाएँ';
+    deleteButton.style.cssText = 'background:#fff0f0;color:#9b1c1c;border:1px solid #e7b5b5;padding:7px 12px;font-size:13px;';
+    deleteButton.addEventListener('click', () => requestPostDelete(postId, data.title || 'यह पोस्ट'));
+    adminActions.append(deleteButton);
+    card.append(adminActions);
+    updateAdminButtons();
+  }
+  if (isPending) {
+    const badge = document.createElement('span');
+    badge.className = 'pending';
+    badge.textContent = 'पूर्वावलोकन — अभी प्रकाशित नहीं';
+    card.append(badge);
+  }
+  posts.prepend(card);
+  return card;
+}
+
+function updateAdminButtons() {
+  document.querySelectorAll('.admin-post-actions').forEach(el => {
+    el.style.display = 'flex';
+  });
+  document.querySelectorAll('.admin-member-actions').forEach(el => {
+    el.style.display = currentAdmin ? 'flex' : 'none';
+  });
+  const adminStatus = document.getElementById('adminLoginStatus');
+  if (adminStatus) adminStatus.textContent = currentAdmin ? 'एडमिन लॉगिन है' : 'पोस्ट हटाने के लिए एडमिन लॉगिन आवश्यक है।';
+  const loginButton = document.getElementById('adminLoginButton');
+  if (loginButton) loginButton.textContent = currentAdmin ? 'एडमिन लॉगआउट' : 'एडमिन लॉगिन';
+}
+
+async function loadMembers() {
+  const directory = document.getElementById('memberDirectory');
+  if (!directory) return;
+  try {
+    const memberQuery = query(collection(db, 'members'), orderBy('createdAt', 'desc'));
+    const snapshot = await getDocs(memberQuery);
+    directory.replaceChildren();
+
+    // वेबसाइट पर पहले से घोषित नौ प्रारंभिक सदस्यों को भी सदस्य सूची में रखें।
+    const initialMembers = [
+      'श्री सतीश पंत',
+      'श्री अनुसूया पंत',
+      'श्री नरेश पंत',
+      'श्री गिरीश पंत',
+      'श्री अंबिका पंत',
+      'श्री दीपक पंत',
+      'श्री उमेश पंत',
+      'श्री हरीश पंत',
+      'श्री प्रेम पंत'
+    ];
+    const seenNames = new Set();
+    const addMemberRow = (memberName, memberDocId = null) => {
+      const cleanName = (memberName || 'मंडली सदस्य').trim();
+      const key = cleanName.toLocaleLowerCase('hi');
+      if (seenNames.has(key)) return;
+      seenNames.add(key);
+      const entry = document.createElement('div');
+      entry.className = 'member-entry';
+      const name = document.createElement('span');
+      name.className = 'member-name';
+      name.textContent = cleanName;
+      entry.append(name);
+      if (memberDocId) {
+        const actions = document.createElement('div');
+        actions.className = 'admin-member-actions';
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'admin-member-delete';
+        removeButton.textContent = 'हटाएँ';
+        removeButton.addEventListener('click', () => requestMemberDelete(memberDocId, cleanName));
+        actions.append(removeButton);
+        entry.append(actions);
+      }
+      directory.append(entry);
+    };
+
+    initialMembers.forEach(name => addMemberRow(name));
+    snapshot.forEach(memberDoc => {
+      const member = memberDoc.data();
+      addMemberRow(member.name, memberDoc.id);
+    });
+
+    if (directory.children.length === 0) {
+      const note = document.createElement('p');
+      note.className = 'member-list-note';
+      note.textContent = 'अभी नए सदस्य सूची में नहीं जुड़े हैं।';
+      directory.append(note);
+    }
+    updateAdminButtons();
+  } catch (error) {
+    console.error('Member list load error:', error);
+    directory.replaceChildren();
+    const note = document.createElement('p');
+    note.className = 'member-list-note';
+    note.textContent = 'सदस्य सूची अभी लोड नहीं हो सकी। कृपया बाद में पुनः प्रयास करें।';
+    directory.append(note);
+  }
+}
+
+async function requestMemberDelete(memberId, memberName) {
+  pendingDeleteMemberId = memberId;
+  pendingDeleteMemberName = memberName;
+  if (!currentAdmin) { openAdminModal(); return; }
+  await deleteMemberNow(memberId, memberName);
+}
+
+async function deleteMemberNow(memberId, memberName) {
+  if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) {
+    currentAdmin = false; updateAdminButtons();
+    showStatus('सदस्य हटाने के लिए एडमिन लॉगिन आवश्यक है।', true);
+    return;
+  }
+  if (!confirm(`क्या आप “${memberName}” को सदस्य सूची से हटाना चाहते हैं?`)) {
+    pendingDeleteMemberId = null; pendingDeleteMemberName = '';
+    return;
+  }
+  try {
+    await deleteDoc(doc(db, 'members', memberId));
+    pendingDeleteMemberId = null; pendingDeleteMemberName = '';
+    showStatus('सदस्य को सूची से हटा दिया गया।');
+    await loadMembers();
+  } catch (error) {
+    console.error('Member delete error:', error);
+    showStatus('सदस्य नहीं हट सका। Firebase Rules में Admin अनुमति जाँचें।', true);
+  }
+}
+
+function ensureAdminModal() {
+  if (document.getElementById('adminLoginModal')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'adminLoginModal';
+  overlay.style.cssText = 'display:none;position:fixed;inset:0;z-index:9999;background:#170d0dcc;padding:18px;align-items:center;justify-content:center;';
+  overlay.innerHTML = `<div role="dialog" aria-modal="true" aria-labelledby="adminModalTitle" style="width:100%;max-width:420px;background:#fffdf8;border-radius:14px;padding:22px;box-shadow:0 20px 60px #0005;color:#302927;font-family:Hind,sans-serif"><h3 id="adminModalTitle" style="margin:0 0 6px;color:#70262c">एडमिन लॉगिन</h3><p style="margin:0 0 14px;color:#746965;font-size:14px">पोस्ट हटाने के लिए अधिकृत एडमिन ईमेल और पासवर्ड डालें।</p><form id="adminLoginForm"><label for="adminEmail" style="display:block;font-weight:600;margin:10px 0 4px">ईमेल</label><input id="adminEmail" type="email" autocomplete="username" required style="width:100%;padding:11px;border:1px solid #dfd3c4;border-radius:7px;font:inherit"><label for="adminPassword" style="display:block;font-weight:600;margin:10px 0 4px">पासवर्ड</label><input id="adminPassword" type="password" autocomplete="current-password" required style="width:100%;padding:11px;border:1px solid #dfd3c4;border-radius:7px;font:inherit"><p id="adminLoginError" role="alert" style="color:#b42318;font-size:13px;margin:8px 0"></p><div style="display:flex;gap:8px;margin-top:14px"><button type="submit" class="btn btn-submit" style="flex:1">लॉगिन करें</button><button type="button" id="adminCancelButton" class="btn" style="background:#eee4d7;color:#302927">रद्द करें</button></div></form></div>`;
+  document.body.append(overlay);
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeAdminModal(); });
+  document.getElementById('adminCancelButton').addEventListener('click', closeAdminModal);
+  document.getElementById('adminLoginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const email = document.getElementById('adminEmail').value.trim();
+    const password = document.getElementById('adminPassword').value;
+    const errorBox = document.getElementById('adminLoginError');
+    const submit = e.currentTarget.querySelector('[type="submit"]');
+    submit.disabled = true; errorBox.textContent = 'लॉगिन जाँचा जा रहा है…';
+    try {
+      const credential = await signInWithEmailAndPassword(auth, email, password);
+      if (credential.user.uid !== ADMIN_UID) {
+        await signOut(auth);
+        throw new Error('यह खाता एडमिन के रूप में अधिकृत नहीं है।');
+      }
+      currentAdmin = true; updateAdminButtons(); closeAdminModal();
+      showStatus('एडमिन लॉगिन सफल हुआ।');
+      if (pendingDeleteId) await deletePostNow(pendingDeleteId, pendingDeleteTitle);
+      if (pendingDeleteMemberId) await deleteMemberNow(pendingDeleteMemberId, pendingDeleteMemberName);
+    } catch (error) {
+      console.error('Admin login error:', error);
+      errorBox.textContent = error.message === 'यह खाता एडमिन के रूप में अधिकृत नहीं है।' ? error.message : 'लॉगिन नहीं हुआ। ईमेल/पासवर्ड जाँचें और Firebase में Netlify डोमेन अधिकृत होने की पुष्टि करें।';
+    } finally { submit.disabled = false; }
+  });
+}
+function openAdminModal() { ensureAdminModal(); document.getElementById('adminLoginError').textContent = ''; document.getElementById('adminLoginModal').style.display = 'flex'; }
+function closeAdminModal() { const modal = document.getElementById('adminLoginModal'); if (modal) modal.style.display = 'none'; }
+async function requestPostDelete(postId, title) {
+  pendingDeleteId = postId;
+  pendingDeleteTitle = title;
+  if (!currentAdmin) { openAdminModal(); return; }
+  await deletePostNow(postId, title);
+}
+async function deletePostNow(postId, title) {
+  if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) { currentAdmin = false; updateAdminButtons(); showStatus('पोस्ट हटाने के लिए एडमिन लॉगिन आवश्यक है।', true); return; }
+  if (!confirm(`क्या आप “${title}” पोस्ट को स्थायी रूप से हटाना चाहते हैं?`)) { pendingDeleteId = null; pendingDeleteTitle = ''; return; }
+  try {
+    await deleteDoc(doc(db, 'posts', postId));
+    pendingDeleteId = null; pendingDeleteTitle = '';
+    showStatus('पोस्ट सफलतापूर्वक हटा दी गई।');
+    await loadPosts();
+  } catch (error) {
+    console.error('Firebase delete error:', error);
+    showStatus('पोस्ट नहीं हट सकी। Firestore Rules में एडमिन UID की अनुमति जाँचें।', true);
+  }
+}
+
+async function loadPosts() {
+  if (!posts) return;
+  try {
+    const q = query(collection(db, 'posts'), orderBy('createdAt', 'desc'));
+    const snapshot = await getDocs(q);
+    posts.replaceChildren();
+    snapshot.forEach(docSnap => addPostCard(docSnap.data(), false, docSnap.id));
+  } catch (error) {
+    console.error('Firebase load error:', error);
+    showStatus('डेटाबेस से पोस्ट नहीं पढ़ी जा सकीं। Firestore Rules और इंटरनेट कनेक्शन जाँचें।', true);
+  }
+}
+
+const postImageInput = document.getElementById('postImage');
+const postImagePreview = document.getElementById('postImagePreview');
+const postImagePreviewImg = document.getElementById('postImagePreviewImg');
+const removePostImageButton = document.getElementById('removePostImage');
+let selectedPostImageData = '';
+
+function clearSelectedPostImage() {
+  selectedPostImageData = '';
+  if (postImageInput) postImageInput.value = '';
+  if (postImagePreview) postImagePreview.style.display = 'none';
+  if (postImagePreviewImg) postImagePreviewImg.removeAttribute('src');
+}
+if (postImageInput) {
+  postImageInput.addEventListener('change', () => {
+    const file = postImageInput.files && postImageInput.files[0];
+    if (!file) { clearSelectedPostImage(); return; }
+    if (!file.type.startsWith('image/')) {
+      clearSelectedPostImage();
+      showStatus('कृपया फोटो फ़ाइल चुनें।', true);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const sourceImage = new Image();
+      sourceImage.onload = () => {
+        try {
+          const maxSide = 1100;
+          const scale = Math.min(1, maxSide / Math.max(sourceImage.width, sourceImage.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(sourceImage.width * scale));
+          canvas.height = Math.max(1, Math.round(sourceImage.height * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(sourceImage, 0, 0, canvas.width, canvas.height);
+          // Compress the optional photo so the Firestore document stays small.
+          selectedPostImageData = canvas.toDataURL('image/jpeg', 0.62);
+          if (selectedPostImageData.length > 650000) {
+            selectedPostImageData = canvas.toDataURL('image/jpeg', 0.45);
+          }
+          if (selectedPostImageData.length > 750000) {
+            clearSelectedPostImage();
+            showStatus('यह फोटो बहुत बड़ी है। कृपया छोटी या कम रिज़ॉल्यूशन वाली फोटो चुनें।', true);
+            return;
+          }
+          postImagePreviewImg.src = selectedPostImageData;
+          postImagePreview.style.display = 'block';
+        } catch (error) {
+          clearSelectedPostImage();
+          showStatus('फोटो पढ़ी नहीं जा सकी। कृपया दूसरी फोटो चुनें।', true);
+        }
+      };
+      sourceImage.onerror = () => {
+        clearSelectedPostImage();
+        showStatus('फोटो खुल नहीं सकी। कृपया दूसरी फोटो चुनें।', true);
+      };
+      sourceImage.src = reader.result;
+    };
+    reader.onerror = () => {
+      clearSelectedPostImage();
+      showStatus('फोटो पढ़ने में समस्या हुई।', true);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+if (removePostImageButton) removePostImageButton.addEventListener('click', clearSelectedPostImage);
+
+if (form && posts) {
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const author = document.getElementById('postName').value.trim();
+    const type = document.getElementById('postType').value;
+    const title = document.getElementById('postTitle').value.trim();
+    const content = document.getElementById('postText').value.trim();
+    const imageData = selectedPostImageData;
+    if (!author || !title || !content) return;
+
+    const submitButton = form.querySelector('[type="submit"]');
+    if (submitButton) submitButton.disabled = true;
+    try {
+      const postData = { author, type, title, content, createdAt: serverTimestamp() };
+      if (imageData) postData.imageData = imageData;
+      await addDoc(collection(db, 'posts'), postData);
+      form.reset();
+      clearSelectedPostImage();
+      showStatus('पोस्ट Firebase में सफलतापूर्वक सेव हो गई।');
+      await loadPosts();
+    } catch (error) {
+      console.error('Firebase save error:', error);
+      showStatus('पोस्ट सेव नहीं हुई। Firestore Rules में अनुमति या Firebase कनेक्शन की जाँच आवश्यक है।', true);
+    } finally {
+      if (submitButton) submitButton.disabled = false;
+    }
+  });
+}
+const membershipForm = document.getElementById('membershipForm');
+if (membershipForm) {
+  membershipForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = document.getElementById('memberName').value.trim();
+    const phone = document.getElementById('memberPhone').value.trim();
+    const location = document.getElementById('memberLocation').value.trim();
+    const contribution = document.getElementById('memberContribution').value;
+    const consent = document.getElementById('memberConsent').checked;
+    const status = document.getElementById('membershipStatus');
+    const submitButton = membershipForm.querySelector('button[type="submit"]');
+    if (!name || !phone || !location || !consent) return;
+    const message = `नमस्कार, मैं माँ दशमद्वार मानस मंडली से जुड़ने के लिए सदस्यता आवेदन भेज रहा/रही हूँ।\nनाम: ${name}\nमोबाइल: ${phone}\nगाँव/शहर: ${location}\nइच्छित मासिक अंशदान: ${contribution}\nकृपया आगे की प्रक्रिया बताने की कृपा करें।`;
+    const whatsappUrl = `https://wa.me/917827160848?text=${encodeURIComponent(message)}`;
+    if (status) { status.style.display = 'block'; status.textContent = 'आपका नाम सदस्य सूची में जोड़ा जा रहा है…'; }
+    if (submitButton) submitButton.disabled = true;
+    try {
+      // Firestore में केवल नाम और समय सेव होते हैं। निजी विवरण केवल WhatsApp लिंक में हैं।
+      await addDoc(collection(db, 'members'), { name, createdAt: serverTimestamp() });
+      membershipForm.reset();
+
+      if (status) {
+        status.replaceChildren();
+        status.append(document.createTextNode('आपका नाम सदस्य सूची में जोड़ दिया गया है। पूरा आवेदन WhatsApp पर भेजने के लिए नीचे दबाएँ: '));
+        const whatsappLink = document.createElement('a');
+        whatsappLink.href = whatsappUrl;
+        whatsappLink.target = '_blank';
+        whatsappLink.rel = 'noopener noreferrer';
+        whatsappLink.textContent = 'WhatsApp पर विवरण भेजें';
+        whatsappLink.style.cssText = 'display:inline-block;margin-top:8px;font-weight:700;color:#70262c;text-decoration:underline;';
+        status.append(whatsappLink);
+      }
+      try {
+        await loadMembers();
+      } catch (listError) {
+        console.error('Member list refresh error (name was already saved):', listError);
+      }
+    } catch (error) {
+      console.error('Membership name save error:', {
+        code: error && error.code,
+        message: error && error.message,
+        projectId: (db && db.app && db.app.options && db.app.options.projectId) || 'unknown',
+        collection: 'members'
+      }, error);
+      const errorCode = (error && error.code) ? error.code : 'unknown-error';
+      const errorMessage = (error && error.message) ? error.message : 'कोई अतिरिक्त विवरण उपलब्ध नहीं';
+      const projectId = (db && db.app && db.app.options && db.app.options.projectId) || 'unknown';
+      if (status) status.textContent = 'नाम सेव नहीं हुआ। Error: ' + errorCode + '। विवरण: ' + errorMessage + '। Firebase Project: ' + projectId + '। Collection: members';
+    } finally {
+      if (submitButton) submitButton.disabled = false;
+    }
+  });
+}
+
+const adminLoginButton = document.createElement('button');
+adminLoginButton.id = 'adminLoginButton';
+adminLoginButton.type = 'button';
+adminLoginButton.className = 'btn';
+adminLoginButton.style.cssText = 'margin-top:12px;background:#f5ead6;color:#70262c;border:1px solid #eadfce;';
+adminLoginButton.textContent = 'एडमिन लॉगिन';
+adminLoginButton.addEventListener('click', async () => {
+  if (currentAdmin) { await signOut(auth); currentAdmin = false; updateAdminButtons(); showStatus('एडमिन लॉगआउट हो गया।'); }
+  else openAdminModal();
+});
+const adminLoginStatus = document.createElement('p');
+adminLoginStatus.id = 'adminLoginStatus';
+adminLoginStatus.style.cssText = 'font-size:12px;color:#746965;margin:6px 0 0;';
+const postPanel = document.querySelector('.post-panel');
+if (postPanel) { const formEl = document.getElementById('postForm'); if (formEl) formEl.insertAdjacentElement('afterend', adminLoginButton); adminLoginButton.insertAdjacentElement('afterend', adminLoginStatus); }
+onAuthStateChanged(auth, user => { currentAdmin = !!user && user.uid === ADMIN_UID; updateAdminButtons(); loadMembers(); });
+loadPosts();
+loadMembers();
+
+// Donation workflow. Public collection contains name/amount only;
+// private donations collection contains phone and is admin-readable only.
+const donationForm = document.getElementById('donationForm');
+const donorPublicList = document.getElementById('donorPublicList');
+const donationAdminPanel = document.getElementById('donationAdminPanel');
+const donationAdminList = document.getElementById('donationAdminList');
+const donationStatus = document.getElementById('donationStatus');
+const DONATION_UPI_ID = '7827160848@ptyes';
+const DONATION_PAYEE = 'PREETI DIMRI';
+
+function moneyINR(value) {
+  return '₹' + Number(value || 0).toLocaleString('en-IN');
+}
+function printDonationReceipt(d) {
+  const receiptWindow = window.open('', '_blank');
+  if (!receiptWindow) { showStatus('रसीद खोलने के लिए ब्राउज़र में पॉप-अप की अनुमति दें।', true); return; }
+  const dateText = d.confirmedAt && d.confirmedAt.toDate
+    ? d.confirmedAt.toDate().toLocaleDateString('hi-IN')
+    : 'तिथि उपलब्ध नहीं';
+  receiptWindow.document.write(`<!doctype html><html lang="hi"><meta charset="utf-8"><title>अंशदान रसीद</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#302522}.receipt{max-width:620px;margin:auto;border:2px solid #8b5a36;border-radius:16px;padding:28px}h1{text-align:center;color:#70262c}p{font-size:17px;line-height:1.8}.muted{text-align:center;color:#665}</style><div class="receipt"><h1>माँ दशमद्वार मानस मंडली</h1><h2 style="text-align:center">अंशदान रसीद</h2><p>रसीद संख्या: <b>${safeText(d.receiptNo)}</b></p><p>दानदाता: <b>${safeText(d.name)}</b></p><p>अंशदान राशि: <b>${moneyINR(d.amount)}</b></p><p>भुगतान पुष्टि तिथि: <b>${safeText(dateText)}</b></p><p class="muted">मंडली के धार्मिक, सामाजिक एवं पर्यावरण संरक्षण कार्यों में सहयोग हेतु धन्यवाद।</p><p class="muted">यह रसीद Admin द्वारा भुगतान की पुष्टि के बाद जारी की गई है।</p></div><script>window.onload=()=>window.print()<\/script></html>`);
+  receiptWindow.document.close();
+}
+function safeText(value) {
+  return String(value || '').replace(/[&<>"']/g, ch => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[ch]));
+}
+async function loadPublicDonationEntries() {
+  if (!donorPublicList) return;
+  try {
+    const snap = await getDocs(query(collection(db, 'publicDonations'), orderBy('createdAt', 'desc')));
+    donorPublicList.replaceChildren();
+    let visible = 0;
+    snap.forEach(item => {
+      const d = item.data();
+      if (d.status === 'rejected') return;
+      visible++;
+      const row = document.createElement('div');
+      row.className = 'member-entry';
+      const left = document.createElement('span');
+      left.className = 'member-name';
+      left.textContent = d.name || 'दानदाता';
+      const right = document.createElement('span');
+      right.style.cssText = 'font-weight:700;color:#70262c;margin-left:auto';
+      right.textContent = moneyINR(d.amount);
+      row.append(left, right);
+      if (d.status === 'pending') {
+        const tag = document.createElement('small');
+        tag.textContent = 'पुष्टि बाकी';
+        tag.style.cssText = 'display:block;width:100%;font-size:11px;color:#946200';
+        row.append(tag);
+      } else if (d.status === 'confirmed' && d.receiptNo) {
+        const receiptButton = document.createElement('button');
+        receiptButton.type = 'button';
+        receiptButton.className = 'btn';
+        receiptButton.textContent = 'रसीद देखें / प्रिंट करें';
+        receiptButton.style.cssText = 'margin-top:8px;font-size:12px';
+        receiptButton.addEventListener('click', () => printDonationReceipt(d));
+        row.append(receiptButton);
+      }
+      donorPublicList.append(row);
+    });
+    if (!visible) {
+      const p = document.createElement('p');
+      p.className = 'member-list-note';
+      p.textContent = 'अभी कोई अंशदान एंट्री उपलब्ध नहीं है।';
+      donorPublicList.append(p);
+    }
+  } catch (err) {
+    console.error('Public donation list load error:', err);
+    donorPublicList.textContent = 'दानदाता सूची अभी लोड नहीं हो सकी। Firebase Rules जाँचें।';
+  }
+}
+async function loadAdminDonationEntries() {
+  if (!currentAdmin || !donationAdminPanel || !donationAdminList) return;
+  try {
+    const snap = await getDocs(query(collection(db, 'donations'), orderBy('createdAt', 'desc')));
+    const rows = [];
+    snap.forEach(item => rows.push({id:item.id, ...item.data()}));
+    donationAdminPanel.style.display = 'block';
+    donationAdminList.replaceChildren();
+    rows.filter(d => d.status === 'pending').forEach(d => {
+      const card = document.createElement('div');
+      card.className = 'member-entry';
+      card.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #eadfce';
+      const info = document.createElement('div');
+      info.style.flex = '1';
+      info.innerHTML = `<b>${safeText(d.name)}</b><br>${moneyINR(d.amount)} · ${safeText(d.phone)}<br><small>Pending — बैंक/UPI में भुगतान जाँचें</small>`;
+      const confirmButton = document.createElement('button');
+      confirmButton.className = 'btn btn-submit';
+      confirmButton.type = 'button';
+      confirmButton.textContent = 'पुष्टि करें';
+      confirmButton.addEventListener('click', () => moderateDonation(d.id, d, 'confirmed'));
+      const rejectButton = document.createElement('button');
+      rejectButton.className = 'btn';
+      rejectButton.type = 'button';
+      rejectButton.textContent = 'अस्वीकार करें';
+      rejectButton.addEventListener('click', () => moderateDonation(d.id, d, 'rejected'));
+      card.append(info, confirmButton, rejectButton);
+      donationAdminList.append(card);
+    });
+    if (!rows.some(d => d.status === 'pending')) donationAdminList.textContent = 'कोई Pending अंशदान नहीं है।';
+  } catch (err) {
+    console.error('Admin donation load error:', err);
+    donationAdminList.textContent = 'Admin रिकॉर्ड लोड नहीं हुआ। Firebase Rules जाँचें।';
+  }
+}
+async function moderateDonation(id, donation, status) {
+  if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) {
+    showStatus('अंशदान सत्यापन के लिए एडमिन लॉगिन आवश्यक है।', true);
+    openAdminModal();
+    return;
+  }
+  const message = status === 'confirmed'
+    ? 'क्या आपने बैंक/UPI ऐप में भुगतान प्राप्त होने की पुष्टि कर ली है?'
+    : 'क्या आप इस अंशदान एंट्री को अस्वीकार करना चाहते हैं?';
+  if (!confirm(message)) return;
+  try {
+    const publicUpdate = { status, reviewedAt: serverTimestamp() };
+    if (status === 'confirmed') {
+      publicUpdate.receiptNo = 'MMDM-' + new Date().getFullYear() + '-' + Date.now();
+      publicUpdate.confirmedAt = serverTimestamp();
+    }
+    // निजी और सार्वजनिक रिकॉर्ड एक ही बैच में अपडेट हों, ताकि दोनों की स्थिति अलग न रह जाए।
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'donations', id), {
+      status, reviewedAt: serverTimestamp(), reviewedBy: auth.currentUser.uid,
+      ...(status === 'confirmed' ? { receiptNo: publicUpdate.receiptNo } : {})
+    });
+    batch.update(doc(db, 'publicDonations', id), publicUpdate);
+    await batch.commit();
+    showStatus(status === 'confirmed' ? 'अंशदान सत्यापित हो गया।' : 'एंट्री अस्वीकार कर दी गई।');
+    await Promise.all([loadPublicDonationEntries(), loadAdminDonationEntries()]);
+  } catch (err) {
+    console.error('Donation moderation error:', err);
+    showStatus('स्थिति अपडेट नहीं हुई। Firestore Rules में Admin अनुमति जाँचें।', true);
+  }
+}
+if (donationForm) {
+  donationForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const name = document.getElementById('donorName').value.trim();
+    const phone = document.getElementById('donorPhone').value.trim();
+    const amount = Number(document.getElementById('donorAmount').value);
+    const button = document.getElementById('donationSubmit');
+    if (!name || !phone || !/^[0-9+() -]{10,15}$/.test(phone) || !Number.isFinite(amount) || amount < 1 || amount > 1000000 || !Number.isInteger(amount)) {
+      donationStatus.textContent = 'कृपया नाम, सही मोबाइल नंबर और ₹1 से ₹10,00,000 तक पूर्ण रुपये में राशि भरें।';
+      return;
+    }
+    button.disabled = true;
+    donationStatus.textContent = 'अंशदान एंट्री जमा की जा रही है…';
+    try {
+      const privateEntry = await addDoc(collection(db, 'donations'), {
+        name, phone, amount, status: 'pending', paymentMode: 'UPI',
+        createdAt: serverTimestamp()
+      });
+      await setDoc(doc(db, 'publicDonations', privateEntry.id), {
+        name, amount, status: 'pending', createdAt: serverTimestamp()
+      });
+      const upi = `upi://pay?pa=${encodeURIComponent(DONATION_UPI_ID)}&pn=${encodeURIComponent(DONATION_PAYEE)}&am=${encodeURIComponent(amount.toFixed(2))}&cu=INR&tn=${encodeURIComponent('Maa Dashamdwar Mandali Donation')}`;
+      donationStatus.textContent = 'आपकी एंट्री वेबसाइट पर Pending के रूप में जुड़ गई है। अब UPI ऐप में भुगतान करें। भुगतान पूरा करना और प्राप्तकर्ता का नाम जाँचना न भूलें।';
+      await loadPublicDonationEntries();
+      window.location.href = upi;
+    } catch (err) {
+      console.error('Donation submission error:', err);
+      donationStatus.textContent = 'एंट्री पूरी तरह जमा नहीं हुई। Firebase Rules जाँचें; यदि Pending सूची में नाम दिखे तो Admin को सूचित करें।';
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+onAuthStateChanged(auth, () => {
+  if (currentAdmin) loadAdminDonationEntries();
+  else if (donationAdminPanel) donationAdminPanel.style.display = 'none';
+});
+loadPublicDonationEntries();
+
+</script>
+<script>
+(async function loadUttarakhandNews(){
+ const track=document.getElementById('newsTrack'); if(!track)return;
+ try{
+  const response=await fetch('/.netlify/functions/news-feed',{cache:'no-store'});
+  if(!response.ok)throw new Error('feed unavailable');
+  const payload=await response.json(); const items=Array.isArray(payload.items)?payload.items:(Array.isArray(payload.news)?payload.news:[]);
+  if(!items.length){track.textContent='अभी नई खबरें उपलब्ध नहीं हैं।';return;}
+  const makeItem=(item)=>{const a=document.createElement('a');a.href=item.link;a.target='_blank';a.rel='noopener noreferrer';a.textContent=item.title;const src=document.createElement('span');src.className='news-source';src.textContent='('+item.source+')';const sep=document.createElement('span');sep.className='news-separator';sep.textContent='◆';const wrap=document.createElement('span');wrap.append(a,src,sep);return wrap;};
+  track.replaceChildren(...items.map(makeItem));
+  if(items.length>1){const copy=items.map(makeItem);track.append(...copy);}
+ }catch(e){track.textContent='उत्तराखंड की ताज़ा खबरें शीघ्र उपलब्ध होंगी।';console.warn('News feed:',e);}
+})();
+</script>
+<script src="assets/pandit-assistant.js" defer></script>
+</body></html>
