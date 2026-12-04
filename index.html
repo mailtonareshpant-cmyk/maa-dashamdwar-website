@@ -673,7 +673,7 @@ function localDonationDate() {
   return [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
 }
 function formatDonationDate(value) {
-  if (!value || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return 'तिथि उपलब्ध नहीं';
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'तिथि उपलब्ध नहीं';
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year, month-1, day).toLocaleDateString('hi-IN');
 }
@@ -786,7 +786,7 @@ async function editPublicDonation(id, donation) {
   if (dateText === null) return;
   const dateParts = dateText.trim().split('-').map(Number);
   const parsedDate = new Date(dateParts[0], dateParts[1]-1, dateParts[2]);
-  const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(dateText.trim()) && dateParts.length === 3 && parsedDate.getFullYear() === dateParts[0] && parsedDate.getMonth() === dateParts[1]-1 && parsedDate.getDate() === dateParts[2];
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(dateText.trim()) && dateParts.length === 3 && parsedDate.getFullYear() === dateParts[0] && parsedDate.getMonth() === dateParts[1]-1 && parsedDate.getDate() === dateParts[2];
   if (!validDate) { showStatus('कृपया तारीख YYYY-MM-DD प्रारूप में सही भरें।', true); return; }
   if (!confirm('क्या आप इस दानदाता का नाम, राशि और अंशदान की तारीख बदलना चाहते हैं?')) return;
   try {
@@ -894,7 +894,7 @@ if (donationForm) {
     const amount = Number(document.getElementById('donorAmount').value);
     const donationDate = donorDateInput ? donorDateInput.value : '';
     const button = document.getElementById('donationSubmit');
-    if (!name || !phone || !/^[0-9+() -]{10,15}$/.test(phone) || !Number.isFinite(amount) || amount < 1 || amount > 1000000 || !Number.isInteger(amount) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(donationDate)) {
+    if (!name || !phone || !/^[0-9+() -]{10,15}$/.test(phone) || !Number.isFinite(amount) || amount < 1 || amount > 1000000 || !Number.isInteger(amount) || !/^\d{4}-\d{2}-\d{2}$/.test(donationDate)) {
       donationStatus.textContent = 'कृपया नाम, सही मोबाइल नंबर, राशि और अंशदान की सही तारीख भरें।';
       return;
     }
