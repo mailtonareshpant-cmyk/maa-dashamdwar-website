@@ -117,6 +117,10 @@
 #donorPublicList .member-name{white-space:nowrap;overflow-x:auto;overflow-wrap:normal;min-width:0}
 #donorPublicList .member-entry>span:not(.member-name){white-space:nowrap}
 #donorPublicList .member-entry>small,#donorPublicList .member-entry>button{grid-column:1/-1}
+.donor-admin-actions{grid-column:1/-1;display:flex;gap:7px;flex-wrap:wrap}
+.donor-admin-actions button{border-radius:7px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}
+.donor-edit-button{border:1px solid #d8bd80;background:#fff8e8;color:#71301e}
+.donor-delete-button{border:1px solid #e7b5b5;background:#fff0f0;color:#9b1c1c}
 .admin-member-actions{display:none;flex:0 0 auto}
 .admin-member-delete{border:1px solid #e7b5b5;background:#fff0f0;color:#9b1c1c;border-radius:7px;padding:6px 9px;font:inherit;font-size:12px}
 .member-list-note{grid-column:1/-1;color:var(--muted);font-size:13px;margin:0}
@@ -719,6 +723,22 @@ async function loadPublicDonationEntries() {
         receiptButton.addEventListener('click', () => printDonationReceipt(d));
         row.append(receiptButton);
       }
+      if (currentAdmin) {
+        const actions = document.createElement('div');
+        actions.className = 'donor-admin-actions';
+        const editButton = document.createElement('button');
+        editButton.type = 'button';
+        editButton.className = 'donor-edit-button';
+        editButton.textContent = '✏️ संपादित करें';
+        editButton.addEventListener('click', () => editPublicDonation(item.id, d));
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'donor-delete-button';
+        deleteButton.textContent = '🗑️ हटाएँ';
+        deleteButton.addEventListener('click', () => deletePublicDonation(item.id, d));
+        actions.append(editButton, deleteButton);
+        row.append(actions);
+      }
       donorPublicList.append(row);
     });
     if (!visible) {
@@ -730,6 +750,53 @@ async function loadPublicDonationEntries() {
   } catch (err) {
     console.error('Public donation list load error:', err);
     donorPublicList.textContent = 'दानदाता सूची अभी लोड नहीं हो सकी। Firebase Rules जाँचें।';
+  }
+}
+async function editPublicDonation(id, donation) {
+  if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) {
+    currentAdmin = false; updateAdminButtons();
+    showStatus('दानदाता सूची संपादित करने के लिए एडमिन लॉगिन आवश्यक है।', true);
+    return;
+  }
+  const name = prompt('दानदाता का नाम संपादित करें:', donation.name || '');
+  if (name === null) return;
+  const cleanName = name.trim();
+  if (!cleanName || cleanName.length > 80) { showStatus('कृपया 1 से 80 अक्षरों के बीच सही नाम लिखें।', true); return; }
+  const amountText = prompt('अंशदान राशि (₹) संपादित करें:', String(donation.amount || ''));
+  if (amountText === null) return;
+  const amount = Number(amountText);
+  if (!Number.isInteger(amount) || amount < 1 || amount > 1000000) { showStatus('कृपया ₹1 से ₹10,00,000 तक पूर्ण रुपये में सही राशि लिखें।', true); return; }
+  if (!confirm('क्या आप इस दानदाता का नाम और राशि बदलना चाहते हैं?')) return;
+  try {
+    const changes = { name: cleanName, amount };
+    await Promise.all([
+      updateDoc(doc(db, 'publicDonations', id), changes),
+      updateDoc(doc(db, 'donations', id), changes)
+    ]);
+    showStatus('दानदाता का विवरण अपडेट हो गया।');
+    await loadPublicDonationEntries();
+  } catch (err) {
+    console.error('Donor edit error:', err);
+    showStatus('विवरण अपडेट नहीं हुआ। Firebase Rules में Admin अनुमति जाँचें।', true);
+  }
+}
+async function deletePublicDonation(id, donation) {
+  if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) {
+    currentAdmin = false; updateAdminButtons();
+    showStatus('दानदाता हटाने के लिए एडमिन लॉगिन आवश्यक है।', true);
+    return;
+  }
+  if (!confirm('क्या आप “' + (donation.name || 'दानदाता') + '” की एंट्री स्थायी रूप से हटाना चाहते हैं?')) return;
+  try {
+    await Promise.all([
+      deleteDoc(doc(db, 'publicDonations', id)),
+      deleteDoc(doc(db, 'donations', id))
+    ]);
+    showStatus('दानदाता की एंट्री हटा दी गई।');
+    await Promise.all([loadPublicDonationEntries(), loadAdminDonationEntries()]);
+  } catch (err) {
+    console.error('Donor delete error:', err);
+    showStatus('एंट्री पूरी तरह नहीं हट सकी। Firebase Rules में Admin अनुमति जाँचें।', true);
   }
 }
 async function loadAdminDonationEntries() {
@@ -830,7 +897,10 @@ if (donationForm) {
     }
   });
 }
-onAuthStateChanged(auth, () => {
+onAuthStateChanged(auth, user => {
+  currentAdmin = !!user && user.uid === ADMIN_UID;
+  updateAdminButtons();
+  loadPublicDonationEntries();
   if (currentAdmin) loadAdminDonationEntries();
   else if (donationAdminPanel) donationAdminPanel.style.display = 'none';
 });
