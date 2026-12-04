@@ -221,7 +221,7 @@
       <h3>सीधे UPI भुगतान</h3>
       <p class="sub">अंशदान फॉर्म जमा करने के बाद UPI ऐप में भुगतान पूरा करें।</p>
       <p class="smallprint">प्राप्तकर्ता के UPI ऐप में खाताधारक का नाम दिखाई दे सकता है। भुगतान करने से पहले नाम और राशि स्वयं जाँच लें।</p>
-      <a id="donationUpiLink" class="btn btn-submit" href="upi://pay?pa=7827160848%40ptyes&amp;pn=PREETI%20DIMRI&amp;cu=INR" style="display:block;text-align:center;text-decoration:none">UPI ऐप खोलें</a>
+      <a id="donationUpiLink" class="btn btn-submit" target="_blank" rel="noopener" href="upi://pay?pa=7827160848%40ptyes&amp;pn=PREETI%20DIMRI&amp;cu=INR" style="display:block;text-align:center;text-decoration:none">UPI ऐप खोलें</a>
     </div>
   </div>
   <div class="post-panel" style="margin-top:24px">
@@ -721,22 +721,27 @@ if (donationFormElement) {
       return;
     }
     button.disabled = true;
-    donationStatus.textContent = 'अंशदान एंट्री जमा की जा रही है…';
+    donationStatus.textContent = 'अंशदान एंट्री और UPI भुगतान शुरू किया जा रहा है…';
+    const upi = `upi://pay?pa=${encodeURIComponent(DONATION_UPI_ID)}&pn=${encodeURIComponent(DONATION_PAYEE)}&am=${encodeURIComponent(amount.toFixed(2))}&cu=INR&tn=${encodeURIComponent('Maa Dashamdwar Mandali Donation')}`;
+    const upiLink = document.getElementById('donationUpiLink');
+    if (upiLink) {
+      upiLink.href = upi;
+      upiLink.target = '_blank';
+      upiLink.rel = 'noopener';
+      upiLink.textContent = 'UPI ऐप खोलें और भुगतान करें';
+    }
     try {
-      const privateEntry = await addDoc(collection(db, 'donations'), {
+      // Start saving immediately, then open UPI synchronously during the user's tap.
+      const privateEntryPromise = addDoc(collection(db, 'donations'), {
         name, phone, amount, donationDate, status: 'pending', paymentMode: 'UPI',
         createdAt: serverTimestamp()
       });
+      if (upiLink) upiLink.click();
+      const privateEntry = await privateEntryPromise;
       await setDoc(doc(db, 'publicDonations', privateEntry.id), {
         name, amount, donationDate, status: 'pending', createdAt: serverTimestamp()
       });
-      const upi = `upi://pay?pa=${encodeURIComponent(DONATION_UPI_ID)}&pn=${encodeURIComponent(DONATION_PAYEE)}&am=${encodeURIComponent(amount.toFixed(2))}&cu=INR&tn=${encodeURIComponent('Maa Dashamdwar Mandali Donation')}`;
-      const upiLink = document.getElementById('donationUpiLink');
-      if (upiLink) {
-        upiLink.href = upi;
-        upiLink.textContent = 'अब UPI ऐप खोलें और भुगतान करें';
-      }
-      donationStatus.textContent = 'आपकी एंट्री Pending के रूप में जमा हो गई है। अब “UPI ऐप खोलें और भुगतान करें” पर टैप करके भुगतान पूरा करें।';
+      donationStatus.textContent = 'अंशदान एंट्री जमा हो गई है। UPI ऐप में भुगतान पूरा करें। भुगतान करने से पहले प्राप्तकर्ता और राशि जाँच लें।';
       await loadPublicDonationEntries();
     } catch (err) {
       console.error('Donation submission error:', err);
