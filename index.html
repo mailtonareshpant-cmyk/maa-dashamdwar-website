@@ -726,7 +726,7 @@ if (donationFormElement) {
       return;
     }
     button.disabled = true;
-    donationStatus.textContent = 'अंशदान एंट्री और UPI भुगतान शुरू किया जा रहा है…';
+    donationStatus.textContent = 'आपकी एंट्री सुरक्षित की जा रही है और UPI भुगतान खोला जा रहा है…';
     const upi = `upi://pay?pa=${encodeURIComponent(DONATION_UPI_ID)}&pn=${encodeURIComponent(DONATION_PAYEE)}&am=${encodeURIComponent(amount.toFixed(2))}&cu=INR&tn=${encodeURIComponent('Maa Dashamdwar Mandali Donation')}`;
     const upiLink = document.getElementById('donationUpiLink');
     if (upiLink) {
@@ -735,6 +735,8 @@ if (donationFormElement) {
       upiLink.rel = 'noopener';
       upiLink.textContent = 'UPI ऐप खोलें और भुगतान करें';
     }
+    // इसे await से पहले खोलें, ताकि Android/Chrome इसे submit gesture का हिस्सा माने।
+    try { if (upiLink) upiLink.click(); } catch (openError) { console.warn('UPI app launch was blocked:', openError); }
     try {
       // निजी और सार्वजनिक एंट्री एक ही Firestore batch में सुरक्षित रूप से जमा हों।
       const privateEntry = doc(collection(db, 'donations'));
@@ -751,7 +753,7 @@ if (donationFormElement) {
         upiLink.href = upi;
         upiLink.textContent = 'UPI ऐप खोलें और भुगतान करें';
       }
-      donationStatus.textContent = 'अंशदान एंट्री जमा हो गई है। अब “UPI ऐप खोलें और भुगतान करें” पर टैप करके भुगतान पूरा करें।';
+      donationStatus.textContent = 'आपकी अंशदान एंट्री जमा हो गई है। UPI ऐप में भुगतान पूरा करें। यदि UPI ऐप नहीं खुला, तो नीचे “UPI ऐप खोलें और भुगतान करें” पर टैप करें।';
       await loadPublicDonationEntries();
     } catch (err) {
       console.error('Donation submission error:', err);
