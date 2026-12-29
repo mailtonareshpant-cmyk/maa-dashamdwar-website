@@ -138,6 +138,7 @@
 
 /* Donor list: clear three-column table */
 .donor-table-wrap{width:100%;overflow-x:auto;margin-top:12px}
+.donor-year-filter{max-width:220px;margin:14px 0 8px}
 .donor-table{width:100%;border-collapse:collapse;table-layout:auto;background:#fffdf8}
 .donor-table th,.donor-table td{padding:12px 10px;border:1px solid #eadfce;text-align:left;vertical-align:middle}
 .donor-table th{background:#f5ead6;color:#70262c;font-weight:700}
@@ -787,7 +788,7 @@ async function loadPublicDonationEntries() {
     const yearSet = new Set();
     snap.forEach(item => {
       const value = item.data().donationDate || '';
-      if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) yearSet.add(value.slice(0, 4));
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) yearSet.add(value.slice(0, 4));
     });
     const years = [...yearSet].sort((a, b) => b.localeCompare(a));
     if (donorYearFilter) {
