@@ -214,7 +214,7 @@
         <div class="field"><label for="donorAmount">अंशदान राशि (₹) *</label><input id="donorAmount" type="number" min="1" max="1000000" step="1" required placeholder="जैसे 500"></div>
         <div class="field"><label for="donorDate">अंशदान की तारीख *</label><input id="donorDate" type="date" required></div>
         <p class="smallprint">एंट्री जमा होने पर आपका नाम और अंशदान राशि सार्वजनिक सूची में दिखाई देंगे। मोबाइल नंबर सार्वजनिक नहीं होगा। भुगतान की पुष्टि होने तक एंट्री अपुष्ट (Pending) रहेगी।</p>
-        <button class="btn btn-submit" type="submit" id="donationSubmit">एंट्री जमा करें</button>
+        <button class="btn btn-submit" type="submit" id="donationSubmit" onclick="event.preventDefault(); document.getElementById('donationStatus').textContent='जाँच सफल: बटन का क्लिक वेबसाइट तक पहुँच रहा है।';">एंट्री जमा करें</button>
         <div id="donationStatus" class="join-status" role="status" aria-live="polite"></div>
       </form>
     </div>
