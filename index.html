@@ -717,7 +717,7 @@ if (donationFormElement) {
     const button = document.getElementById('donationSubmit');
     const dateParts = donationDate.split('-').map(Number);
     const parsedDate = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
-    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(donationDate) &&
+    const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(donationDate) &&
       dateParts.length === 3 && parsedDate.getFullYear() === dateParts[0] &&
       parsedDate.getMonth() === dateParts[1] - 1 && parsedDate.getDate() === dateParts[2];
     if (!name || !phone || !/^[0-9+() -]{10,15}$/.test(phone) ||
@@ -726,35 +726,20 @@ if (donationFormElement) {
       return;
     }
     button.disabled = true;
-    donationStatus.textContent = 'आपकी एंट्री सुरक्षित की जा रही है और UPI भुगतान खोला जा रहा है…';
-    const upi = `upi://pay?pa=${encodeURIComponent(DONATION_UPI_ID)}&pn=${encodeURIComponent(DONATION_PAYEE)}&am=${encodeURIComponent(amount.toFixed(2))}&cu=INR&tn=${encodeURIComponent('Maa Dashamdwar Mandali Donation')}`;
-    const upiLink = document.getElementById('donationUpiLink');
-    if (upiLink) {
-      upiLink.href = upi;
-      upiLink.target = '_blank';
-      upiLink.rel = 'noopener';
-      upiLink.textContent = 'UPI ऐप खोलें और भुगतान करें';
-    }
-    // इसे await से पहले खोलें, ताकि Android/Chrome इसे submit gesture का हिस्सा माने।
-    try { if (upiLink) upiLink.click(); } catch (openError) { console.warn('UPI app launch was blocked:', openError); }
+    donationStatus.textContent = 'अंशदान एंट्री जमा की जा रही है…';
     try {
-      // निजी और सार्वजनिक एंट्री एक ही Firestore batch में सुरक्षित रूप से जमा हों।
-      const privateEntry = doc(collection(db, 'donations'));
-      const batch = writeBatch(db);
-      batch.set(privateEntry, {
+      // पुरानी कार्यरत प्रक्रिया: पहले निजी एंट्री सेव करें, फिर सार्वजनिक सूची में जोड़ें।
+      const privateEntry = await addDoc(collection(db, 'donations'), {
         name, phone, amount, donationDate, status: 'pending', paymentMode: 'UPI',
         createdAt: serverTimestamp()
       });
-      batch.set(doc(db, 'publicDonations', privateEntry.id), {
+      await setDoc(doc(db, 'publicDonations', privateEntry.id), {
         name, amount, donationDate, status: 'pending', createdAt: serverTimestamp()
       });
-      await batch.commit();
-      if (upiLink) {
-        upiLink.href = upi;
-        upiLink.textContent = 'UPI ऐप खोलें और भुगतान करें';
-      }
-      donationStatus.textContent = 'आपकी अंशदान एंट्री जमा हो गई है। UPI ऐप में भुगतान पूरा करें। यदि UPI ऐप नहीं खुला, तो नीचे “UPI ऐप खोलें और भुगतान करें” पर टैप करें।';
+      const upi = `upi://pay?pa=${encodeURIComponent(DONATION_UPI_ID)}&pn=${encodeURIComponent(DONATION_PAYEE)}&am=${encodeURIComponent(amount.toFixed(2))}&cu=INR&tn=${encodeURIComponent('Maa Dashamdwar Mandali Donation')}`;
+      donationStatus.textContent = 'आपकी अंशदान एंट्री वेबसाइट पर Pending के रूप में जुड़ गई है। अब UPI ऐप में भुगतान पूरा करें। भुगतान करने से पहले प्राप्तकर्ता का नाम और राशि जाँच लें।';
       await loadPublicDonationEntries();
+      window.location.href = upi;
     } catch (err) {
       console.error('Donation submission error:', err);
       donationStatus.textContent = 'एंट्री जमा नहीं हुई (' + (err.code || err.message || 'अज्ञात त्रुटि') + ')। कृपया पुनः प्रयास करें।';
