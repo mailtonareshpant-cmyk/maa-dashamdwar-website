@@ -703,6 +703,15 @@ if (donorYearFilter) donorYearFilter.addEventListener('change', () => { selected
 const donationAdminPanel = document.getElementById('donationAdminPanel');
 const donationAdminList = document.getElementById('donationAdminList');
 const donationStatus = document.getElementById('donationStatus');
+const donationSubmitButton = document.getElementById('donationSubmit');
+// Temporary diagnostic: detect the button click from the module script, not inline HTML.
+if (donationSubmitButton && donationStatus) {
+  donationSubmitButton.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    donationStatus.textContent = 'जाँच सफल: JavaScript मॉड्यूल ने बटन का क्लिक पकड़ लिया।';
+  }, true);
+}
 const DONATION_UPI_ID = '7827160848@ptyes';
 const DONATION_PAYEE = 'PREETI DIMRI';
 
